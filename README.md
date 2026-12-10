@@ -2,7 +2,7 @@
 
 ```sh
 brew install dorianbayart/tap/entrenous
-brew install --cask dorianbayart/tap/brasseur
+brew install dorianbayart/tap/brasseur
 ```
 
 | Formula | |
@@ -11,7 +11,7 @@ brew install --cask dorianbayart/tap/brasseur
 
 | Cask | |
 |---|---|
-| `brasseur` | [Brasseur](https://github.com/dorianbayart/brasseur): Homebrew without the terminal. A macOS app that keeps your packages up to date on its own, and updates itself. Apple silicon, macOS 15 or later. |
+| `brasseur` | [Brasseur](https://github.com/dorianbayart/brasseur): Homebrew on autopilot. A macOS menu bar app that keeps every brew package up to date on its own, with no commands to learn, and updates itself. Apple silicon, macOS 15 or later. |
 
 Updated within the hour after each release of Entre Nous or Brasseur: `brew upgrade entrenous`.
 Brasseur updates itself.

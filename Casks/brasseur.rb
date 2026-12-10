@@ -4,7 +4,7 @@ cask "brasseur" do
 
   url "https://github.com/dorianbayart/brasseur/releases/download/v#{version}/Brasseur-#{version}.zip"
   name "Brasseur"
-  desc "Homebrew without the terminal: keeps your packages up to date on its own"
+  desc "Homebrew on autopilot: keeps every package up to date on its own"
   homepage "https://github.com/dorianbayart/brasseur"
 
   livecheck do
