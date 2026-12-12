@@ -1,6 +1,6 @@
 cask "entre-nous" do
-  version "0.1.64"
-  sha256 "959376a6d0397b7f18c7997ca163bad5040ddedc0a521a61518eddaa41daac02"
+  version "0.1.65"
+  sha256 "0d74b55f071ddea04326cdac5cae881a85136d01e5b3b1db52f16e8060198976"
 
   url "https://github.com/dorianbayart/entre-nous/releases/download/v#{version}/Entre-Nous-mac.zip"
   name "Entre Nous"
