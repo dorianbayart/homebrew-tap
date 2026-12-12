@@ -1,8 +1,8 @@
 class Entrenous < Formula
   desc "Terminal command for Entre Nous, the end-to-end encrypted shared clipboard"
   homepage "https://entrenous.0xdba.dev"
-  url "https://github.com/dorianbayart/entre-nous/releases/download/v0.1.65/entrenous-cli.tgz"
-  sha256 "687fb58a77ea259bceeaaf9a3a1364a8d01dfb14d0da195d37aff5f6352380fa"
+  url "https://github.com/dorianbayart/entre-nous/releases/download/v0.1.66/entrenous-cli.tgz"
+  sha256 "65ab65dda9f22dbcddc55fc60a2cbe61a5e23ccdf4c4f559bc1591f89708f67d"
   license "AGPL-3.0-or-later"
 
   livecheck do
