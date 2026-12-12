@@ -123,7 +123,12 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -am "brasseur ${TAG#v}"
-          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$GITHUB_REF_NAME"
+          # an earlier job of this run may have pushed, and setup-homebrew put the checkout back on
+          # the commit that started the run: replay this commit on the branch as it is now
+          remote="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          git fetch "$remote" "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
+          git push "$remote" "HEAD:$GITHUB_REF_NAME"
 
   entre-nous:
     # after the two others, which may have pushed a commit: all push to the same branch
@@ -181,4 +186,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -am "entre-nous ${TAG#v}"
-          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$GITHUB_REF_NAME"
+          # an earlier job of this run may have pushed, and setup-homebrew put the checkout back on
+          # the commit that started the run: replay this commit on the branch as it is now
+          remote="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          git fetch "$remote" "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
+          git push "$remote" "HEAD:$GITHUB_REF_NAME"
