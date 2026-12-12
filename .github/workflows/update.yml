@@ -1,5 +1,7 @@
 # Follows the releases of Entre Nous and Brasseur: every hour, when a newer release exists, puts
 # its version and checksum in the formula or cask, checks that it installs, and commits.
+# Entre Nous comes twice: the entrenous formula (the terminal command, entrenous-cli.tgz) and the
+# entre-nous cask (the Mac app, Entre-Nous-mac.zip), both from the same release.
 # Also runs on demand (Actions → Update → Run workflow).
 name: Update
 
@@ -121,4 +123,62 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -am "brasseur ${TAG#v}"
+          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$GITHUB_REF_NAME"
+
+  entre-nous:
+    # after the two others, which may have pushed a commit: all push to the same branch
+    needs: brasseur
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Newer release?
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh release view --repo dorianbayart/entre-nous --json tagName --jq .tagName)
+          current="v$(sed -n 's/^  version "\(.*\)"/\1/p' Casks/entre-nous.rb)"
+          echo "latest $latest, cask $current"
+          if [ "$latest" != "$current" ]; then echo "tag=$latest" >> "$GITHUB_OUTPUT"; fi
+
+      # before the cask is changed: it resets the checkout
+      - uses: Homebrew/actions/setup-homebrew@main
+        if: steps.v.outputs.tag
+
+      - name: Cask
+        if: steps.v.outputs.tag
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          url="https://github.com/dorianbayart/entre-nous/releases/download/$TAG/Entre-Nous-mac.zip"
+          sha=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
+          sed -i '' -e "s|^  version \".*\"|  version \"$version\"|" -e "s|^  sha256 \".*\"|  sha256 \"$sha\"|" Casks/entre-nous.rb
+          git diff
+
+      - name: Check
+        if: steps.v.outputs.tag
+        run: |
+          # brew reads the tap from its own folder: the cask updated above goes there
+          tap=$(brew --repository dorianbayart/tap)
+          mkdir -p "$tap/Casks"
+          [ "$tap/Casks/entre-nous.rb" -ef Casks/entre-nous.rb ] || cp Casks/entre-nous.rb "$tap/Casks/"
+          brew install --cask dorianbayart/tap/entre-nous
+          brew audit --cask --strict --online dorianbayart/tap/entre-nous
+          # the app must open without macOS blocking it
+          if xattr -p com.apple.quarantine "/Applications/Entre Nous.app" 2>/dev/null; then exit 1; fi
+
+      - name: Commit
+        if: steps.v.outputs.tag
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "entre-nous ${TAG#v}"
           git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$GITHUB_REF_NAME"

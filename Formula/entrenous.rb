@@ -1,5 +1,5 @@
 class Entrenous < Formula
-  desc "Shared clipboard, end-to-end encrypted, between your devices"
+  desc "Terminal command for Entre Nous, the end-to-end encrypted shared clipboard"
   homepage "https://entrenous.0xdba.dev"
   url "https://github.com/dorianbayart/entre-nous/releases/download/v0.1.63/entrenous-cli.tgz"
   sha256 "b5798e4dc96071d5ceb9bd86ce630cdee9369f5bd83a60ff0e57191ba5595ee8"
