@@ -1,7 +1,7 @@
-# Follows the releases of Entre Nous and Brasseur: every hour, when a newer release exists, puts
+# Follows the releases of every package of this tap: every hour, when a newer release exists, puts
 # its version and checksum in the formula or cask, checks that it installs, and commits.
-# Entre Nous comes twice: the entrenous formula (the terminal command, entrenous-cli.tgz) and the
-# entre-nous cask (the Mac app, Entre-Nous-mac.zip), both from the same release.
+# The check runs on a minimal Linux machine; the others start only for a package to update.
+# To add a project, add its file in Casks/ or Formula/: nothing to change here.
 # Also runs on demand (Actions → Update → Run workflow).
 name: Update
 
@@ -11,183 +11,92 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency: update
 
 jobs:
-  entrenous:
-    runs-on: ubuntu-latest
+  check:
+    name: Newer releases?
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.outdated.outputs.packages }}
     steps:
       - uses: actions/checkout@v5
 
-      - name: Newer release?
-        id: v
+      - id: outdated
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          latest=$(gh release view --repo dorianbayart/entre-nous --json tagName --jq .tagName)
-          current=$(sed -n 's|.*/releases/download/\(v[^/]*\)/.*|\1|p' Formula/entrenous.rb)
-          echo "latest $latest, formula $current"
-          if [ "$latest" != "$current" ]; then echo "tag=$latest" >> "$GITHUB_OUTPUT"; fi
+          status=0
+          packages=$(.github/scripts/outdated.sh) || status=$?
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
+          exit $status
 
-      # before the formula is changed: it resets the checkout
-      - uses: Homebrew/actions/setup-homebrew@main
-        if: steps.v.outputs.tag
-
-      - name: Formula
-        if: steps.v.outputs.tag
-        env:
-          TAG: ${{ steps.v.outputs.tag }}
-        run: |
-          url="https://github.com/dorianbayart/entre-nous/releases/download/$TAG/entrenous-cli.tgz"
-          sha=$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)
-          sed -i -e "s|^  url \".*\"|  url \"$url\"|" -e "s|^  sha256 \".*\"|  sha256 \"$sha\"|" Formula/entrenous.rb
-          git diff
-
-      - name: Check
-        if: steps.v.outputs.tag
-        run: |
-          # brew reads the tap from its own folder: the formula updated above goes there
-          tap=$(brew --repository dorianbayart/tap)
-          [ "$tap/Formula/entrenous.rb" -ef Formula/entrenous.rb ] || cp Formula/entrenous.rb "$tap/Formula/"
-          brew install dorianbayart/tap/entrenous
-          brew test dorianbayart/tap/entrenous
-          brew audit --strict dorianbayart/tap/entrenous
-
-      - name: Commit
-        if: steps.v.outputs.tag
-        env:
-          TAG: ${{ steps.v.outputs.tag }}
-          TOKEN: ${{ github.token }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -am "entrenous ${TAG#v}"
-          # setup-homebrew renamed the local branch and dropped the credentials of checkout
-          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:$GITHUB_REF_NAME"
-
-  brasseur:
-    # after entrenous, which may have pushed a commit: both push to the same branch
-    needs: entrenous
-    if: ${{ !cancelled() }}
-    runs-on: macos-latest
+  update:
+    name: ${{ matrix.package.name }} ${{ matrix.package.to }}
+    needs: check
+    # one package that cannot be checked does not hold back the others
+    if: ${{ !cancelled() && needs.check.outputs.packages != '' && needs.check.outputs.packages != '[]' }}
+    strategy:
+      fail-fast: false
+      # one at a time: all push to the same branch
+      max-parallel: 1
+      matrix:
+        package: ${{ fromJSON(needs.check.outputs.packages) }}
+    runs-on: ${{ matrix.package.os }}
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ matrix.package.name }}
+      FILE: ${{ matrix.package.file }}
+      FROM: ${{ matrix.package.from }}
+      TO: ${{ matrix.package.to }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref_name }}
 
-      - name: Newer release?
-        id: v
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh release view --repo dorianbayart/brasseur --json tagName --jq .tagName)
-          current="v$(sed -n 's/^  version "\(.*\)"/\1/p' Casks/brasseur.rb)"
-          echo "latest $latest, cask $current"
-          if [ "$latest" != "$current" ]; then echo "tag=$latest" >> "$GITHUB_OUTPUT"; fi
-
-      # before the cask is changed: it resets the checkout
+      # before the file is changed: it resets the checkout
       - uses: Homebrew/actions/setup-homebrew@main
-        if: steps.v.outputs.tag
 
-      - name: Cask
-        if: steps.v.outputs.tag
-        env:
-          TAG: ${{ steps.v.outputs.tag }}
+      - name: Version and checksum
         run: |
-          version="${TAG#v}"
-          url="https://github.com/dorianbayart/brasseur/releases/download/$TAG/Brasseur-$version.zip"
-          sha=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
-          sed -i '' -e "s|^  version \".*\"|  version \"$version\"|" -e "s|^  sha256 \".*\"|  sha256 \"$sha\"|" Casks/brasseur.rb
-          git diff
-
-      - name: Check
-        if: steps.v.outputs.tag
-        run: |
-          # brew reads the tap from its own folder: the cask updated above goes there
+          .github/scripts/bump.sh "$FILE" "$FROM" "$TO"
+          # brew reads the tap from its own folder: the updated file goes there
           tap=$(brew --repository dorianbayart/tap)
-          mkdir -p "$tap/Casks"
-          [ "$tap/Casks/brasseur.rb" -ef Casks/brasseur.rb ] || cp Casks/brasseur.rb "$tap/Casks/"
-          brew install --cask dorianbayart/tap/brasseur
-          brew audit --cask --strict --online dorianbayart/tap/brasseur
+          mkdir -p "$tap/$(dirname "$FILE")"
+          [ "$tap/$FILE" -ef "$FILE" ] || cp "$FILE" "$tap/$FILE"
+
+      - name: Check the formula
+        if: matrix.package.kind == 'formula'
+        run: |
+          brew install "dorianbayart/tap/$NAME"
+          brew test "dorianbayart/tap/$NAME"
+          brew audit --strict "dorianbayart/tap/$NAME"
+
+      - name: Check the cask
+        if: matrix.package.kind == 'cask'
+        run: |
+          brew install --cask "dorianbayart/tap/$NAME"
+          brew audit --cask --strict --online "dorianbayart/tap/$NAME"
           # the app must open without macOS blocking it
-          if xattr -p com.apple.quarantine /Applications/Brasseur.app 2>/dev/null; then exit 1; fi
+          sed -n 's/^  app "\([^"]*\)".*/\1/p' "$FILE" | while read -r app; do
+            test -d "/Applications/$app"
+            if xattr -p com.apple.quarantine "/Applications/$app" 2>/dev/null; then exit 1; fi
+          done
 
       - name: Commit
-        if: steps.v.outputs.tag
         env:
-          TAG: ${{ steps.v.outputs.tag }}
           TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -am "brasseur ${TAG#v}"
-          # an earlier job of this run may have pushed, and setup-homebrew put the checkout back on
-          # the commit that started the run: replay this commit on the branch as it is now
-          remote="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
-          git fetch "$remote" "$GITHUB_REF_NAME"
-          git rebase FETCH_HEAD
-          git push "$remote" "HEAD:$GITHUB_REF_NAME"
-
-  entre-nous:
-    # after the two others, which may have pushed a commit: all push to the same branch
-    needs: brasseur
-    if: ${{ !cancelled() }}
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.ref_name }}
-
-      - name: Newer release?
-        id: v
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh release view --repo dorianbayart/entre-nous --json tagName --jq .tagName)
-          current="v$(sed -n 's/^  version "\(.*\)"/\1/p' Casks/entre-nous.rb)"
-          echo "latest $latest, cask $current"
-          if [ "$latest" != "$current" ]; then echo "tag=$latest" >> "$GITHUB_OUTPUT"; fi
-
-      # before the cask is changed: it resets the checkout
-      - uses: Homebrew/actions/setup-homebrew@main
-        if: steps.v.outputs.tag
-
-      - name: Cask
-        if: steps.v.outputs.tag
-        env:
-          TAG: ${{ steps.v.outputs.tag }}
-        run: |
-          version="${TAG#v}"
-          url="https://github.com/dorianbayart/entre-nous/releases/download/$TAG/Entre-Nous-mac.zip"
-          sha=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
-          sed -i '' -e "s|^  version \".*\"|  version \"$version\"|" -e "s|^  sha256 \".*\"|  sha256 \"$sha\"|" Casks/entre-nous.rb
-          git diff
-
-      - name: Check
-        if: steps.v.outputs.tag
-        run: |
-          # brew reads the tap from its own folder: the cask updated above goes there
-          tap=$(brew --repository dorianbayart/tap)
-          mkdir -p "$tap/Casks"
-          [ "$tap/Casks/entre-nous.rb" -ef Casks/entre-nous.rb ] || cp Casks/entre-nous.rb "$tap/Casks/"
-          brew install --cask dorianbayart/tap/entre-nous
-          brew audit --cask --strict --online dorianbayart/tap/entre-nous
-          # the app must open without macOS blocking it
-          if xattr -p com.apple.quarantine "/Applications/Entre Nous.app" 2>/dev/null; then exit 1; fi
-
-      - name: Commit
-        if: steps.v.outputs.tag
-        env:
-          TAG: ${{ steps.v.outputs.tag }}
-          TOKEN: ${{ github.token }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -am "entre-nous ${TAG#v}"
-          # an earlier job of this run may have pushed, and setup-homebrew put the checkout back on
-          # the commit that started the run: replay this commit on the branch as it is now
+          git commit -m "$NAME ${TO#v}" -- "$FILE"
+          # another package of this run may have been pushed, and setup-homebrew put the checkout
+          # back on the commit that started the run (without its credentials): replay this commit on
+          # the branch as it is now
           remote="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
           git fetch "$remote" "$GITHUB_REF_NAME"
           git rebase FETCH_HEAD
