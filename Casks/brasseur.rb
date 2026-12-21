@@ -1,6 +1,6 @@
 cask "brasseur" do
-  version "1.5.2"
-  sha256 "9813bc78498231537ca0cd3d1a6896f68d4292a442182ba7fbabb2d408e9e2c7"
+  version "1.6.0"
+  sha256 "fb8e757c3395ca8815cd77b37226161faa7bc2ab1eb027d92113942250a5a065"
 
   url "https://github.com/dorianbayart/brasseur/releases/download/v#{version}/Brasseur-#{version}.zip"
   name "Brasseur"
@@ -16,6 +16,7 @@ cask "brasseur" do
   depends_on macos: :sequoia
 
   app "Brasseur.app"
+  binary "#{appdir}/Brasseur.app/Contents/MacOS/Brasseur", target: "brasseur"
 
   # Not signed with an Apple developer account: without this, macOS blocks the first launch.
   postflight_steps do
