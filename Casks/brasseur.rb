@@ -1,6 +1,6 @@
 cask "brasseur" do
-  version "1.6.0"
-  sha256 "fb8e757c3395ca8815cd77b37226161faa7bc2ab1eb027d92113942250a5a065"
+  version "1.6.1"
+  sha256 "b3c4ae482150cbf43e2290d42cd1836acbacf6cde17b802f7735d0f58ba1168c"
 
   url "https://github.com/dorianbayart/brasseur/releases/download/v#{version}/Brasseur-#{version}.zip"
   name "Brasseur"
